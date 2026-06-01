@@ -17,7 +17,7 @@ describe('PersistenceConnector', () => {
 
     let config: IPersistenceConfig;
     let connector: PersistenceConnector;
-    let transaction: PersistenceTransaction;
+    let transaction: PersistenceTransactionMock;
     let stub: sinon.SinonStub;
 
     beforeEach(() => {
@@ -32,16 +32,17 @@ describe('PersistenceConnector', () => {
         transaction = PersistenceTransactionMock.getInstance();
         const factory = new PoolFactoryMock();
         connector = new PersistenceConnector(factory.makePool(config));
-        stub = sinon.stub(connector, 'transact').returns(transaction);
+        stub = sinon.stub(connector, 'transact').returns(transaction.realistic());
     })
 
     describe('insert', () => {
 
         it('should return correct affected row count for 1 INSERT statement', () => {
             const sql = INSERT_STATEMENT;
+            transaction.continueWithResult(1);
             return connector.insert(sql, []).then(result => {
                 assert.equal(result, 1);
-                assert.equal((transaction.continue as SinonStub).callCount, 1);
+                assert.equal(transaction.continue.callCount, 1);
             });
         })
 
@@ -106,7 +107,7 @@ describe('PersistenceConnector', () => {
         it('should close connection on error', () => {
             const sql = INSERT_STATEMENT;
             const message = 'Something unexpected happened';
-            (transaction.continue as SinonStub).rejects(new Error(message));
+            transaction.continue.rejects(new Error(message));
 
             return connector.insert(sql, [])
                 .then(result => fail(new Error('Exception should have been thrown')))
@@ -134,7 +135,7 @@ describe('PersistenceConnector', () => {
             const sql = SELECT_STATEMENT;
             return connector.select(sql, []).then(result => {
                 assert.equal(result.length, 1);
-                assert.equal((transaction.continue as SinonStub).callCount, 1);
+                assert.equal(transaction.continue.callCount, 1);
             });
         })
 
@@ -180,7 +181,7 @@ describe('PersistenceConnector', () => {
         it('should close connection on error', () => {
             const sql = SELECT_STATEMENT;
             const message = 'Something unexpected happened';
-            (transaction.continue as SinonStub).rejects(new Error(message));
+            transaction.continue.rejects(new Error(message));
 
             return connector.select(sql, [])
                 .then(result => fail(new Error('Exception should have been thrown')))
@@ -218,7 +219,7 @@ describe('PersistenceConnector', () => {
             const sql = UPDATE_STATEMENT;
             return connector.update(sql, []).then(result => {
                 assert.equal(result, 1);
-                assert.equal((transaction.continue as SinonStub).callCount, 1);
+                assert.equal(transaction.continue.callCount, 1);
             });
         })
 
@@ -263,7 +264,7 @@ describe('PersistenceConnector', () => {
         it('should close connection on error', () => {
             const sql = UPDATE_STATEMENT;
             const message = 'Something unexpected happened';
-            (transaction.continue as SinonStub).rejects(new Error(message));
+            transaction.continue.rejects(new Error(message));
 
             return connector.update(sql, [])
                 .then(result => fail(new Error('Exception should have been thrown')))
@@ -311,7 +312,7 @@ describe('PersistenceConnector', () => {
             const sql = DELETE_STATEMENT;
             return connector.delete(sql, []).then(result => {
                 assert.equal(result, 1);
-                assert.equal((transaction.continue as SinonStub).callCount, 1);
+                assert.equal(transaction.continue.callCount, 1);
             });
         })
 
@@ -346,7 +347,7 @@ describe('PersistenceConnector', () => {
         it('should close connection on error', () => {
             const sql = DELETE_STATEMENT;
             const message = 'Something unexpected happened';
-            (transaction.continue as SinonStub).rejects(new Error(message));
+            transaction.continue.rejects(new Error(message));
 
             return connector.delete(sql, [])
                 .then(result => fail(new Error('Exception should have been thrown')))

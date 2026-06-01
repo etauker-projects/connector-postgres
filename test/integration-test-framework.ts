@@ -119,7 +119,7 @@ export class IntegrationTestFramework {
             databaseConfig: {
                 database: 'local_01',
                 user: 'security_admin', // TODO: change to "development_admin"
-                password: 'admin',      // TODO: get from env or env file
+                password: 'c2e560bd1f9d479aa3baa09b0b3a6be3',      // TODO: get from env or env file
                 host: 'localhost',
                 port: 5432,
                 ssl: false,

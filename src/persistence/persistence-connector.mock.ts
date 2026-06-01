@@ -1,96 +1,99 @@
 import sinon, { SinonStub } from 'sinon';
-// import { IQueryConfig } from './model/query-config.interface';
-// import { PersistenceTransaction } from './transaction/persistence-transaction';
+import { IPersistenceResult } from './model/persistence-results.interface';
+import { PersistenceConnector } from './persistence-connector';
+import { PersistenceTransaction } from './transaction/persistence-transaction';
 import { PersistenceTransactionMock } from './transaction/persistence-transaction.mock';
-// import { IPersistenceResult } from './model/persistence-results.interface';
 
 export class PersistenceConnectorMock {
 
-    // private pool: IPool;
-    // private config: IQueryConfig = {
-    //     maxStatements: 1,   // multiple statements in single method call not currently supported
-    //     commit: true,
-    // };
+    static getInstance(): PersistenceConnectorMock {
+        return new PersistenceConnectorMock();
+    }
 
-    // private inserted = 0;
-    // private updated = 0;
-    // private deleted = 0;
-    // private results: any[] = [];
+    public transaction: PersistenceTransactionMock;
+    public results: any[];
+    public queries: string[];
 
-    public transact: PersistenceTransactionMock;
     public select: SinonStub;
     public insert: SinonStub;
     public update: SinonStub;
     public delete: SinonStub;
 
     constructor() {
-        this.transact = PersistenceTransactionMock.getInstance() as any as PersistenceTransactionMock;
+        this.transaction = PersistenceTransactionMock.getInstance() as any as PersistenceTransactionMock;
         this.select = sinon.stub().resolves([]);
         this.insert = sinon.stub().resolves(0);
         this.update = sinon.stub().resolves(0);
         this.delete = sinon.stub().resolves(0);
-        // this.results.push([{ id: randomUUID(), name: 'First' }]);
     }
 
-    //------------------------------
+    // ------------------------------
     // Public methods
-    //------------------------------
-    // public transact(): PersistenceTransaction {
-    //     // return new PersistenceTransaction(this.pool.connect());
-    //     return PersistenceTransactionMock.getInstance();
-    // }
-
-    // public insert(sql: string, params: any[] = [], partialConfig?: Partial<IQueryConfig>): Promise<number> {
-    //     return sinon.stub().resolves(0);
-    // }
+    // ------------------------------
+    /**
+     * Returns the mock as PersistenceConnector to make 
+     * the stubbed properties appear real.
+     */
+    public realistic(): PersistenceConnector {
+        return this as any as PersistenceConnector;
+    }
 
     /**
-     * Execute a 'SELECT' statement and return the list of results.
+     * Mock implementation of PersistenceConnector.transact method
+     * returning a mock of PersistenceTransaction. The continue
+     * method of this mock resolves to data provided to `continueWith` and
+     * `continueWithFull` methods.
      */
-    // public select<T>(sql: string, params: any[] = []): Promise<T[]> {
-    //     const statements = this.splitStatements(sql);
-    //     // TODO: append 'RETURNING *' to the query and return the inserted items
+    public transact(): PersistenceTransaction {
+        this.transaction.continue.callsFake(this.getNextResult.bind(this));
+        return this.transaction as any as PersistenceTransaction;
+    }
 
-    //     return Promise.resolve()
-    //         .then(() => this.verifyStatementCount(this.config.maxStatements, statements.length))
-    //         .then(() => this.verifyStatementMethod('Select', 'SELECT', sql))
-    //         .then(() => this.execute<T>(sql, params, false))
-    //         .then(res => res.results)
-    //     ;
-    // }
+    // TODO: consider moving to PersistenceTransactionMock
+    public continueWithData<T>(data: T[]): PersistenceConnectorMock {
+        return this.continueWithResult<T>(0, 0, 0, data);
+    }
 
+    public continueWithResult<T>(
+        inserted = 0,
+        updated = 0,
+        deleted = 0, 
+        results: T[] = [],
+    ): PersistenceConnectorMock {
+        const result: IPersistenceResult<T> = {
+            inserted,
+            updated,
+            deleted,
+            results,
+        };
+        this.results.push(result);
+        return this;
+    }
 
-    // /**
-    //  * Execute 'UPDATE' statement and return the number of updated rows.
-    //  */
-    // public update(sql: string, params: any[] = [], partialConfig?: Partial<IQueryConfig>): Promise<number> {
-    //     const config: IQueryConfig = { ...this.config, ...partialConfig };
-    //     const statements = this.splitStatements(sql);
-    //     // TODO: append 'RETURNING *' to the query and return the inserted items
+    public reset(): void {
 
-    //     return Promise.resolve()
-    //         .then(() => this.verifyStatementCount(config.maxStatements, statements.length))
-    //         .then(() => this.verifyStatementMethod('Update', 'UPDATE', sql))
-    //         .then(() => this.execute(sql, params, config.commit))
-    //         .then(res => res.updated)
-    //     ;
-    // }
+        // TODO implement: this.transaction.reset();
+        this.transaction.ready.reset();
+        this.transaction.continue.reset();
+        this.transaction.end.reset();
+        this.transaction.commit.reset();
+        this.transaction.rollback.reset();
 
+        this.insert.reset();
+        this.select.reset();
+        this.update.reset();
+        this.delete.reset();
+    }
 
-    // /**
-    //  * Execute 'DELETE' statement and return the number of deleted rows.
-    //  */
-    // public delete(sql: string, params: any[] = [], partialConfig?: Partial<IQueryConfig>): Promise<number> {
-    //     const config: IQueryConfig = { ...this.config, ...partialConfig };
-    //     const statements = this.splitStatements(sql);
-    //     // TODO: append 'RETURNING *' to the query and return the inserted items
+    private getNextResult(query, params): void {
+        this.queries.push(query);
+        const result = this.results.shift();
+        if (!result) {
+            let message = `PersistenceTransactionMock is depleted. Called ${ this.queries.length } times with the following queries:\n`;
+            message += this.queries.map(sql => `\n--- ${ sql } ---\n`);
+            throw Error(message);
 
-    //     return Promise.resolve()
-    //         .then(() => this.verifyStatementCount(config.maxStatements, statements.length))
-    //         .then(() => this.verifyStatementMethod('Delete', 'DELETE', sql))
-    //         .then(() => this.execute(sql, params, config.commit))
-    //         .then(res => res.deleted)
-    //     ;
-    // }
-
+        }
+        return result;
+    } 
 }
